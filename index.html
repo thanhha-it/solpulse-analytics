@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolPulse — Solana On-Chain Analytics & Media Digest</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    body {
+      background: #060913;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    .panel {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      backdrop-filter: blur(12px);
+    }
+    .nav-active {
+      background: linear-gradient(135deg, #6366f1, #14f195);
+      color: #050814;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="text-slate-100 antialiased pb-16">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 panel border-b border-white/10">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-400 flex items-center justify-center font-black text-slate-950 text-lg">
+          SP
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold tracking-tight leading-none">SolPulse Analytics &amp; Media</h1>
+          <p class="text-[11px] text-slate-400 mt-0.5">Solana Ecosystem Intelligence • Powered by CoinGecko Analyst API</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <span id="sourceBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-semibold">Live CoinGecko</span>
+        <button id="refreshBtn" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 font-semibold transition">↻ Refresh</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 pt-5 space-y-5">
+    <!-- Macro KPI Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="panel rounded-2xl p-4">
+        <div class="text-xs text-slate-400">SOL Price (24h)</div>
+        <div id="kpiSol" class="text-2xl font-black mt-1">--</div>
+        <div id="kpiSolCh" class="text-xs font-semibold mt-0.5 text-slate-400">--</div>
+      </div>
+      <div class="panel rounded-2xl p-4">
+        <div class="text-xs text-slate-400">Top-25 Ecosystem MCap</div>
+        <div id="kpiMcap" class="text-2xl font-black mt-1">--</div>
+        <div class="text-xs text-slate-400 mt-0.5">CoinGecko Category</div>
+      </div>
+      <div class="panel rounded-2xl p-4">
+        <div class="text-xs text-slate-400">Top-25 24h Volume</div>
+        <div id="kpiVol" class="text-2xl font-black mt-1">--</div>
+        <div class="text-xs text-slate-400 mt-0.5">Spot &amp; Perp Aggregate</div>
+      </div>
+      <div class="panel rounded-2xl p-4">
+        <div class="text-xs text-slate-400">Market Breadth (24h)</div>
+        <div id="kpiBreadth" class="text-2xl font-black mt-1">--</div>
+        <div class="text-xs text-slate-400 mt-0.5">Advancers vs Decliners</div>
+      </div>
+    </section>
+
+    <!-- View Tabs -->
+    <nav class="panel rounded-2xl p-1.5 grid grid-cols-4 gap-1.5 text-xs sm:text-sm">
+      <button data-tab="heatmap" class="tab-btn nav-active py-2.5 rounded-xl transition">📊 Ecosystem Heatmap</button>
+      <button data-tab="flow" class="tab-btn py-2.5 rounded-xl text-slate-300 hover:bg-white/5 transition">🌊 On-Chain DEX Flow</button>
+      <button data-tab="compare" class="tab-btn py-2.5 rounded-xl text-slate-300 hover:bg-white/5 transition">⚖️ Token Compare</button>
+      <button data-tab="media" class="tab-btn py-2.5 rounded-xl text-slate-300 hover:bg-white/5 transition">📰 Auto Media Digest</button>
+    </nav>
+
+    <!-- TAB 1: ECOSYSTEM HEATMAP -->
+    <section id="tab-heatmap" class="space-y-4">
+      <div class="panel rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">Solana Ecosystem Market Cap &amp; Momentum Heatmap</h2>
+            <p class="text-xs text-slate-400">Top 25 Solana tokens colored by 24h performance and sized by relative turnover.</p>
+          </div>
+          <span class="text-xs text-slate-400">Click any tile to inspect in Compare</span>
+        </div>
+        <div id="heatmapGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ON-CHAIN DEX FLOW -->
+    <section id="tab-flow" class="hidden space-y-4">
+      <div class="panel rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">Solana DEX Capital Efficiency &amp; Orderflow Matrix</h2>
+            <p class="text-xs text-slate-400">Ranked by Volume/Liquidity ratio across CoinGecko Trending &amp; New Pools. Click a pool to load 15m OHLCV chart.</p>
+          </div>
+          <select id="flowFilter" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-xs">
+            <option value="all">All Pools</option>
+            <option value="Trending">Trending Only</option>
+            <option value="New Pool">New Pools Only</option>
+          </select>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="text-slate-400 border-b border-white/10">
+              <tr>
+                <th class="py-2 pr-3">Pool / Token</th>
+                <th class="py-2 px-2">Price</th>
+                <th class="py-2 px-2">1h / 24h</th>
+                <th class="py-2 px-2">Liquidity</th>
+                <th class="py-2 px-2">24h Vol</th>
+                <th class="py-2 px-2">Vol/Liq</th>
+                <th class="py-2 px-2">Buyers %</th>
+                <th class="py-2 pl-2">Signals</th>
+              </tr>
+            </thead>
+            <tbody id="flowTableBody" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Inline Pool Chart -->
+      <div id="poolChartCard" class="hidden panel rounded-2xl p-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 id="poolChartTitle" class="text-sm font-bold">15m OHLCV Chart</h3>
+          <span class="text-xs text-slate-400">CoinGecko On-Chain OHLCV</span>
+        </div>
+        <div id="ohlcvChart" class="w-full h-[280px]"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: TOKEN COMPARE -->
+    <section id="tab-compare" class="hidden space-y-4">
+      <div class="panel rounded-2xl p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">Side-by-Side Token Intelligence</h2>
+            <p class="text-xs text-slate-400">Compare market cap, turnover efficiency, and 24h momentum between any two Solana ecosystem leaders.</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <select id="compareSelectA" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-white/15"></select>
+            <span class="text-slate-400 font-bold">VS</span>
+            <select id="compareSelectB" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-white/15"></select>
+          </div>
+        </div>
+        <div id="compareCards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AUTO MEDIA DIGEST -->
+    <section id="tab-media" class="hidden space-y-4">
+      <div class="panel rounded-2xl p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">Automated Market Digest &amp; Infographic Studio</h2>
+            <p class="text-xs text-slate-400">Ready-to-publish X Thread, Markdown Newsletter, and 16:9 Infographic PNG generated from live CoinGecko data.</p>
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <button id="copyThreadBtn" class="px-3.5 py-2 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-bold hover:bg-indigo-500/30">📋 Copy X Thread</button>
+            <button id="copyMarkdownBtn" class="px-3.5 py-2 rounded-lg bg-white/10 text-white border border-white/15 font-bold hover:bg-white/15">📝 Copy Markdown Brief</button>
+            <button id="downloadInfographicBtn" class="px-3.5 py-2 rounded-lg bg-gradient-to-r from-indigo-500 to-emerald-400 text-slate-950 font-extrabold hover:opacity-90">🖼️ Download 16:9 Infographic PNG</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="space-y-1.5">
+            <label class="text-xs font-bold text-slate-400 uppercase">X Thread (4-Part Ready)</label>
+            <textarea id="threadTextarea" rows="13" readonly class="w-full p-3 rounded-xl bg-slate-950/80 border border-white/10 text-xs font-mono text-slate-200 focus:outline-none"></textarea>
+          </div>
+          <div class="space-y-1.5">
+            <label class="text-xs font-bold text-slate-400 uppercase">Newsletter Markdown Brief</label>
+            <textarea id="markdownTextarea" rows="13" readonly class="w-full p-3 rounded-xl bg-slate-950/80 border border-white/10 text-xs font-mono text-slate-200 focus:outline-none"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-full bg-slate-900 border border-emerald-400/40 text-xs font-semibold text-emerald-300 shadow-2xl"></div>
+  <canvas id="infographicCanvas" width="1280" height="720" class="hidden"></canvas>
+
+  <script src="/app.js"></script>
+</body>
+</html>
